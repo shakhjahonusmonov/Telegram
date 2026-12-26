@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Omad barabani</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--ink:#fff6e6;--gold:#ffcb47;--panel:#2a1650}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% 18%,#5b2a8c,#170b33 65%) #170b33;min-height:100vh;color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:420px;margin:auto;padding:14px 16px 30px;text-align:center}
+h1{margin:4px 0 14px;font-size:28px}
+.wheel{position:relative;aspect-ratio:1}
+.wheel canvas{position:absolute;inset:0;width:100%;height:100%}
+#c{transition:transform 5s cubic-bezier(.12,.72,.08,1)}
+.pin{position:absolute;top:-6px;left:calc(50% - 16px);border:16px solid transparent;border-top:38px solid var(--ink);filter:drop-shadow(0 3px 3px #0008);z-index:2}
+#go{position:absolute;inset:38%;border-radius:50%;border:5px solid var(--ink);background:var(--gold);color:#2a1650;font:800 17px system-ui;cursor:pointer;z-index:1;box-shadow:0 0 24px #ffcb47aa}
+#go:disabled{opacity:.85}
+#msg{min-height:28px;margin:12px 0;font-weight:700;color:var(--gold)}
+#res{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#res span{background:var(--gold);color:#2a1650;border-radius:20px;padding:6px 14px;font-weight:700}
+section{background:var(--panel);border-radius:18px;padding:14px;margin-top:18px;text-align:left}
+.count{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.count button{width:44px;height:44px;border:0;border-radius:12px;background:#4b2d80;color:var(--ink);font-size:24px}
+.count b{font-size:22px;min-width:30px;text-align:center}
+textarea{width:100%;margin-top:6px;background:#170b33;color:var(--ink);border:1px solid #6d4aa8;border-radius:12px;padding:10px;font:inherit}
+i{position:fixed;top:-12px;width:9px;height:14px;pointer-events:none;animation:fall 2.4s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+</style>
+</head>
+<body>
+<main>
+<h1>Omad barabani</h1>
+<div class="wheel">
+  <div class="pin"></div>
+  <canvas id="c" width="800" height="800"></canvas>
+  <button id="go">BOSING</button>
+</div>
+<div id="msg" role="status"></div>
+<div id="res"></div>
+<section>
+  <div class="count">Nechta tanlansin
+    <span style="display:flex;align-items:center;gap:10px"><button id="minus" aria-label="Kamaytirish">−</button><b id="n">3</b><button id="plus" aria-label="Ko‘paytirish">+</button></span>
+  </div>
+  <p style="margin:14px 0 0">Ro‘yxat (har qatorga bittadan)</p>
+  <textarea id="list" rows="7">Olma
+Banan
+Anor
+Uzum
+Shaftoli
+Nok</textarea>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id), x=$("c").getContext("2d");
+const colors=["#ff4d6d","#00b8a9","#ff8c2b","#7b5cff","#2f95ff","#57b846"];
+let count=3, angle=0, busy=false;
+try{const s=localStorage.getItem("baraban");if(s!==null)$("list").value=s}catch(e){}
+const tg=window.Telegram&&Telegram.WebApp;
+if(tg){tg.ready();tg.expand()}
+const items=()=>$("list").value.split("\n").map(s=>s.trim()).filter(Boolean);
+function circle(px,py,r,f){x.beginPath();x.arc(px,py,r,0,7);x.fillStyle=f;x.fill()}
+function draw(a){
+  x.clearRect(0,0,800,800);
+  circle(400,400,398,"#ffcb47");circle(400,400,366,"#2a1650");
+  const step=2*Math.PI/(a.length||1);
+  a.forEach((t,i)=>{
+    const s=i*step-Math.PI/2;
+    x.beginPath();x.moveTo(400,400);x.arc(400,400,360,s,s+step);
+    x.fillStyle=colors[(i&&i===a.length-1&&i%6===0)?2:i%6];x.fill();
+    x.strokeStyle="#fff6";x.lineWidth=3;x.stroke();
+    x.save();x.translate(400,400);x.rotate(s+step/2);
+    x.fillStyle="#fff";x.textAlign="right";x.textBaseline="middle";
+    x.font="bold "+Math.max(16,Math.min(38,620/a.length))+"px system-ui";
+    x.fillText(t.length>14?t.slice(0,13)+"…":t,335,0);x.restore();
+  });
+  for(let k=0;k<24;k++){const q=k*Math.PI/12;circle(400+382*Math.cos(q),400+382*Math.sin(q),8,k%2?"#fff":"#ff4d6d")}
+}
+function rnd(m){
+  const u=new Uint32Array(1),lim=4294967296-(4294967296%m);
+  do crypto.getRandomValues(u);while(u[0]>=lim);
+  return u[0]%m;
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function setCount(v){count=Math.max(1,Math.min(v,items().length||1));$("n").textContent=count}
+$("minus").onclick=()=>!busy&&setCount(count-1);
+$("plus").onclick=()=>!busy&&setCount(count+1);
+$("list").oninput=()=>{draw(items());setCount(count);try{localStorage.setItem("baraban",$("list").value)}catch(e){}};
+function confetti(){
+  for(let k=0;k<60;k++){
+    const e=document.createElement("i");
+    e.style.cssText="left:"+Math.random()*100+"vw;background:"+colors[k%6]+";animation-delay:"+Math.random()*.6+"s";
+    document.body.append(e);setTimeout(()=>e.remove(),3200);
+  }
+}
+$("go").onclick=async()=>{
+  const pool=items();
+  if(!pool.length){$("msg").textContent="Avval ro‘yxatga narsa yozing";return}
+  busy=true;$("go").disabled=$("list").disabled=true;$("res").innerHTML="";
+  const n=Math.min(count,pool.length);
+  for(let k=0;k<n;k++){
+    draw(pool);$("msg").textContent=(k+1)+"-tanlov…";
+    const i=rnd(pool.length), target=360-(i+.5)*360/pool.length;
+    angle+=2160+((target-angle%360)+360)%360;
+    $("c").style.transform="rotate("+angle+"deg)";
+    await wait(5100);
+    const chip=document.createElement("span");chip.textContent=pool[i];$("res").append(chip);
+    $("msg").textContent="🎉 "+pool[i];confetti();
+    if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success");
+    await wait(1400);
+    pool.splice(i,1);
+  }
+  $("msg").textContent="Tanlov tugadi!";busy=false;$("go").disabled=$("list").disabled=false;
+};
+draw(items());
+</script>
+</body>
+</html>
